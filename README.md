@@ -8,6 +8,8 @@ devices that pass the registration challenge (proving knowledge of a shared
 master key, out of band) can register and exchange messages. See `doc/` for the
 full protocol, client, and server specifications.
 
+Currently used in production into the sync mechanism of MyPwdTool. See https://mypwdtool.com.
+
 ## Running locally
 
 ```
