@@ -40,11 +40,14 @@ All configuration is via environment variables.
 | `MASTER_KEY` | Alternative to `MASTER_KEY_B64URL`: the master key as raw text, minimum 16 bytes. |
 
 Exactly one of these must be set. **Keep this key secret** — anyone who has it
-can register a device against your relay. Generate one with, e.g.:
+can register a device against your relay. Generate one with:
 
 ```
-openssl rand -base64url 32
+scripts/genkey.sh
+# MASTER_KEY_B64URL=...   (32 random bytes, base64url, no padding: 43 chars)
 ```
+
+Or by hand: `openssl rand 32 | base64 | tr '+/' '-_' | tr -d '=\n'`.
 
 ### Rotating the master key
 
@@ -58,6 +61,9 @@ is unchanged and clients cannot tell which keys the relay accepts.
 | `MASTER_KEY_NEXT_B64URL` / `MASTER_KEY_NEXT` | The next master key, same format as `MASTER_KEY_B64URL` / `MASTER_KEY`. |
 | `MASTER_KEY_ROTATION_START` | Start of the overlap window, `YYYY-MM-DD` (UTC midnight) or RFC 3339. Required when a next key is set. |
 | `MASTER_KEY_ROTATION_DAYS` | Length of the overlap window in days. Default `28`. |
+
+`scripts/genkey.sh --next [YYYY-MM-DD] [DAYS]` prints all three lines with a
+fresh key (start defaults to today, days to 28).
 
 Timeline:
 
