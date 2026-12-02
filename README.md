@@ -46,6 +46,29 @@ can register a device against your relay. Generate one with, e.g.:
 openssl rand -base64url 32
 ```
 
+### Rotating the master key
+
+To change the master key without locking out clients that still ship the old
+one, configure the next key alongside the current one. During the overlap
+window the relay accepts a challenge response made with **either** key; the API
+is unchanged and clients cannot tell which keys the relay accepts.
+
+| Variable | Description |
+|---|---|
+| `MASTER_KEY_NEXT_B64URL` / `MASTER_KEY_NEXT` | The next master key, same format as `MASTER_KEY_B64URL` / `MASTER_KEY`. |
+| `MASTER_KEY_ROTATION_START` | Start of the overlap window, `YYYY-MM-DD` (UTC midnight) or RFC 3339. Required when a next key is set. |
+| `MASTER_KEY_ROTATION_DAYS` | Length of the overlap window in days. Default `28`. |
+
+Timeline:
+
+- before the start: only the current key is accepted;
+- from the start, for `MASTER_KEY_ROTATION_DAYS` days: both keys are accepted;
+- after the window: only the next key is accepted.
+
+Once the window is over, set `MASTER_KEY*` to the new key and unset
+`MASTER_KEY_NEXT*` and `MASTER_KEY_ROTATION_*`. The start date is fixed
+(rather than counted from server start) so restarts do not extend the window.
+
 ### Optional (defaults shown)
 
 ```

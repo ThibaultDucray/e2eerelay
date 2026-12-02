@@ -116,18 +116,26 @@ func RunEviction(ctx context.Context, s *Store) {
 	}
 }
 
-// VerifyResponse checks whether the client's HMAC response is correct.
+// VerifyResponse checks whether the client's HMAC response is correct for any
+// of the given master keys (several during a key rotation window).
 // Crypto is delegated to dailykey.KeyBytes and dailykey.ChallengeHMAC.
-// Comparison is constant-time to prevent timing attacks.
-func VerifyResponse(masterKey []byte, version, serverDate, nonce, platform, clientVersion string, response []byte) bool {
+// Comparison is constant-time, and every key is always checked, so timing
+// does not reveal which key matched.
+func VerifyResponse(masterKeys [][]byte, version, serverDate, nonce, platform, clientVersion string, response []byte) bool {
 	t, err := time.ParseInLocation("2006-01-02", serverDate, time.UTC)
 	if err != nil {
 		return false
 	}
-	dk, err := dailykey.KeyBytes(masterKey, version, t)
-	if err != nil {
-		return false
+	ok := false
+	for _, mk := range masterKeys {
+		dk, err := dailykey.KeyBytes(mk, version, t)
+		if err != nil {
+			continue
+		}
+		expected := dailykey.ChallengeHMAC(dk, nonce, version, platform, clientVersion)
+		if hmac.Equal(expected, response) {
+			ok = true
+		}
 	}
-	expected := dailykey.ChallengeHMAC(dk, nonce, version, platform, clientVersion)
-	return hmac.Equal(expected, response)
+	return ok
 }

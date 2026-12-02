@@ -79,13 +79,14 @@ func (h *Handlers) RegisterDevice(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "challenge_required", "challenge_nonce and challenge_response are required", 0)
 		return
 	}
-	version, serverDate, err := h.challenges.Consume(req.ChallengeNonce, time.Now())
+	verifyAt := time.Now()
+	version, serverDate, err := h.challenges.Consume(req.ChallengeNonce, verifyAt)
 	if err != nil {
 		// Don't leak whether the nonce was unknown vs expired.
 		writeError(w, http.StatusUnauthorized, "challenge_failed", "invalid or expired challenge", 0)
 		return
 	}
-	if !challenge.VerifyResponse(h.masterKey, version, serverDate, req.ChallengeNonce, req.Platform, req.ClientVersion, req.ChallengeResponse) {
+	if !challenge.VerifyResponse(h.keys.Keys(verifyAt), version, serverDate, req.ChallengeNonce, req.Platform, req.ClientVersion, req.ChallengeResponse) {
 		writeError(w, http.StatusUnauthorized, "challenge_failed", "invalid challenge response", 0)
 		return
 	}

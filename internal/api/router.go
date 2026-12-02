@@ -13,6 +13,7 @@ import (
 
 	"relay/internal/challenge"
 	"relay/internal/config"
+	"relay/internal/dailykey"
 	"relay/internal/db"
 	"relay/internal/hub"
 	"relay/internal/quota"
@@ -25,14 +26,14 @@ type Handlers struct {
 	hub        *hub.Hub
 	quota      *quota.Store
 	challenges *challenge.Store
-	masterKey  []byte
+	keys       *dailykey.KeyRing
 	log        *slog.Logger
 }
 
 // NewRouter builds and returns the HTTP router for the relay server.
 // All routes are mounted under /relay/v3.
-func NewRouter(cfg *config.Config, store db.Store, h *hub.Hub, q *quota.Store, rl *RateLimiter, cs *challenge.Store, masterKey []byte, log *slog.Logger) http.Handler {
-	handlers := &Handlers{cfg: cfg, store: store, hub: h, quota: q, challenges: cs, masterKey: masterKey, log: log}
+func NewRouter(cfg *config.Config, store db.Store, h *hub.Hub, q *quota.Store, rl *RateLimiter, cs *challenge.Store, keys *dailykey.KeyRing, log *slog.Logger) http.Handler {
+	handlers := &Handlers{cfg: cfg, store: store, hub: h, quota: q, challenges: cs, keys: keys, log: log}
 
 	r := chi.NewRouter()
 	r.Use(chimid.RealIP)

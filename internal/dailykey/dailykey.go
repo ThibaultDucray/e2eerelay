@@ -62,26 +62,40 @@ func DailyKeyUTC(masterKey []byte, t time.Time) (string, error) {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
 }
 
-// LoadMasterKeyFromEnv loads the master key from environment variables.
+// LoadMasterKeyFromEnv loads the current master key from environment variables.
 // Checks MASTER_KEY_B64URL (base64url, no padding) first, then MASTER_KEY (raw text).
 // Returns an error if neither is set or the key is shorter than 16 bytes.
 func LoadMasterKeyFromEnv() ([]byte, error) {
-	if b64 := strings.TrimSpace(os.Getenv("MASTER_KEY_B64URL")); b64 != "" {
+	key, err := loadKey("MASTER_KEY")
+	if err != nil {
+		return nil, err
+	}
+	if key == nil {
+		return nil, errors.New("missing MASTER_KEY_B64URL or MASTER_KEY env var")
+	}
+	return key, nil
+}
+
+// loadKey reads <prefix>_B64URL (base64url, no padding) or, failing that,
+// <prefix> (raw text). Returns (nil, nil) if neither is set.
+func loadKey(prefix string) ([]byte, error) {
+	b64Var := prefix + "_B64URL"
+	if b64 := strings.TrimSpace(os.Getenv(b64Var)); b64 != "" {
 		key, err := base64.RawURLEncoding.DecodeString(b64)
 		if err != nil {
-			return nil, errors.New("invalid MASTER_KEY_B64URL (expected base64url, no padding)")
+			return nil, fmt.Errorf("invalid %s (expected base64url, no padding)", b64Var)
 		}
 		if len(key) < 16 {
-			return nil, errors.New("MASTER_KEY_B64URL too short (minimum 16 bytes; recommend 32)")
+			return nil, fmt.Errorf("%s too short (minimum 16 bytes; recommend 32)", b64Var)
 		}
 		return key, nil
 	}
-	if raw := os.Getenv("MASTER_KEY"); raw != "" {
+	if raw := os.Getenv(prefix); raw != "" {
 		key := []byte(raw)
 		if len(key) < 16 {
-			return nil, errors.New("MASTER_KEY too short (minimum 16 bytes; recommend 32)")
+			return nil, fmt.Errorf("%s too short (minimum 16 bytes; recommend 32)", prefix)
 		}
 		return key, nil
 	}
-	return nil, errors.New("missing MASTER_KEY_B64URL or MASTER_KEY env var")
+	return nil, nil
 }

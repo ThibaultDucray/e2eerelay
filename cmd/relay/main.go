@@ -27,13 +27,24 @@ func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	log.Info("relay server init")
 
-	masterKey, err := dailykey.LoadMasterKeyFromEnv()
+	keys, err := dailykey.LoadKeyRingFromEnv()
 	if err != nil {
 		log.Error("registration master key not configured", "err", err,
-			"hint", "set MASTER_KEY_B64URL (base64url, 32 bytes) or MASTER_KEY (raw text, ≥16 chars)")
+			"hint", "set MASTER_KEY_B64URL (base64url, 32 bytes) or MASTER_KEY (raw text, ≥16 chars); "+
+				"for rotation also MASTER_KEY_NEXT_B64URL/MASTER_KEY_NEXT and MASTER_KEY_ROTATION_START")
 		os.Exit(1)
 	}
-	log.Info("master key loaded", "bytes", len(masterKey))
+	if keys.Rotating() {
+		start, end := keys.Window()
+		log.Info("master key rotation configured",
+			"window_start", start.Format(time.RFC3339), "window_end", end.Format(time.RFC3339))
+		if !time.Now().Before(end) {
+			log.Warn("master key rotation window has ended: only the next key is accepted; " +
+				"promote MASTER_KEY_NEXT* to MASTER_KEY* and unset MASTER_KEY_NEXT*")
+		}
+	} else {
+		log.Info("master key loaded")
+	}
 
 	cfg := config.Load()
 
@@ -61,7 +72,7 @@ func main() {
 	go rl.RunEviction(ctx)
 	go challenge.RunEviction(ctx, cs)
 
-	router := api.NewRouter(cfg, store, h, q, rl, cs, masterKey, log)
+	router := api.NewRouter(cfg, store, h, q, rl, cs, keys, log)
 
 	// WriteTimeout must exceed MaxWaitMs to allow long-poll connections to complete.
 	maxWaitSec := cfg.MaxWaitMs/1000 + 5
